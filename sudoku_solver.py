@@ -137,7 +137,7 @@ def updateBoard(board, candidates, steps):
 
     #strategies ordered simple -> complex. After any strategy makes progress, restart from the simplest.
     strategies = [naked_singles, hidden_singles, naked_pairs, hidden_pairs, pointing_pairs,
-                  naked_triples, hidden_triples, box_line_reduction, x_wing, swordfish, jellyfish, xy_wing]
+                  naked_triples, hidden_triples, box_line_reduction, x_wing, swordfish, jellyfish, xy_wing, xyz_wing]
 
     #placing a value deletes a key and eliminating only shrinks sets, so this changes iff progress was made
     def progress_marker():
@@ -676,16 +676,16 @@ def swordfish(board, candidates, steps):
 def jellyfish(board, candidates, steps):
     return fish(board, candidates, steps, 4, "jellyfish")
 
+#a cell sees another if it is in the same row, col, or box
+def sees(r1, c1, r2, c2):
+    return r1 == r2 or c1 == c2 or (r1 // 3 == r2 // 3 and c1 // 3 == c2 // 3)
+
 #XY-wing: only works for cells with two candidates. Take "pivot" cell that sees cells 1 and 2. Cells 1 and 2 each contain two candidates, B and C, and A and C. They must have candidates in common with pivot (which has, say A, B). Then any cells that see with cells 1 and 2 cannot have C.
 #see: share row/col/box with a cell
 def xy_wing(board, candidates, steps):
     #cells that start with two candidates. Eliminations below shrink the live sets, so every use
     #re-checks the cell still has exactly two candidates instead of trusting this list.
     two_candidates = [cell for cell in candidates if len(candidates[cell]) == 2]
-
-    #a cell sees another if it is in the same row, col, or box
-    def sees(r1, c1, r2, c2):
-        return r1 == r2 or c1 == c2 or (r1 // 3 == r2 // 3 and c1 // 3 == c2 // 3)
 
     #Try every 2-candidate cell as the pivot
     for (row, col) in two_candidates:
@@ -726,6 +726,42 @@ def xy_wing(board, candidates, steps):
                             [[row, col], [i_one, j_one], [i_two, j_two]],
                             0, "xy-wing", discarded
                         ])
+                    for (i, j) in cells_to_check:
+                        candidates[(i, j)].discard(val)
+    return board, candidates
+
+#XYZ-wing: the pivot has three candidates {X, Y, Z}. One wing {X, Z} and another wing {Y, Z} both see the pivot.
+#Whichever way the pivot goes, Z ends up in the pivot or a wing, so Z can be eliminated from every cell that sees all three.
+def xyz_wing(board, candidates, steps):
+    pivots = [cell for cell in candidates if len(candidates[cell]) == 3]
+    for (row, col) in pivots:
+        #eliminations earlier in this call may have changed the pivot, so re-check it is still live
+        if len(candidates[(row, col)]) != 3:
+            continue
+        pivot_cands = set(candidates[(row, col)])
+        wings = [(i, j) for (i, j) in candidates
+            if len(candidates[(i, j)]) == 2
+            and candidates[(i, j)] < pivot_cands
+            and sees(row, col, i, j)]
+        for idx, (i_one, j_one) in enumerate(wings):
+            for (i_two, j_two) in wings[idx + 1:]:
+                if candidates[(row, col)] != pivot_cands:
+                    break
+                wing_one, wing_two = candidates[(i_one, j_one)], candidates[(i_two, j_two)]
+                if len(wing_one) != 2 or len(wing_two) != 2:
+                    continue
+                shared = wing_one & wing_two
+                if len(shared) != 1 or (wing_one | wing_two) != pivot_cands:
+                    continue
+                val = next(iter(shared))
+                cells_to_check = [(i, j) for (i, j) in candidates
+                    if (i, j) not in ((row, col), (i_one, j_one), (i_two, j_two))
+                    and sees(i, j, row, col)
+                    and sees(i, j, i_one, j_one)
+                    and sees(i, j, i_two, j_two)]
+                discarded = get_discards(candidates, cells_to_check, {val})
+                if discarded:
+                    steps.append([[[row, col], [i_one, j_one], [i_two, j_two]], 0, "xyz-wing", discarded])
                     for (i, j) in cells_to_check:
                         candidates[(i, j)].discard(val)
     return board, candidates

@@ -318,6 +318,35 @@ class TestStrategies(unittest.TestCase):
             for c in (1, 3, 5, 8):
                 self.assertNotIn(7, candidates[(r, c)])
 
+    def test_xyz_wing(self):
+        # pivot {1,2,3}; wings {1,3} (same row) and {2,3} (same box). 3 leaves cells that see all three.
+        candidates = {
+            (0, 0): {1, 2, 3},
+            (0, 3): {1, 3},
+            (1, 1): {2, 3},
+            (0, 1): {3, 4},   # sees pivot, both wings -> loses 3
+            (0, 2): {3, 5},   # sees pivot, both wings -> loses 3
+            (5, 3): {3, 9},   # sees only one wing -> keeps 3
+            (1, 5): {3, 8},   # sees both wings but not the pivot -> keeps 3
+        }
+        steps = []
+        s.xyz_wing(self.blank(), candidates, steps)
+        self.assertEqual(candidates[(0, 1)], {4})
+        self.assertEqual(candidates[(0, 2)], {5})
+        self.assertEqual(candidates[(5, 3)], {3, 9})
+        self.assertEqual(candidates[(1, 5)], {3, 8})
+        self.assertEqual(steps[0][2], "xyz-wing")
+        self.assertEqual(sorted(tuple(d) for d in steps[0][3]), [(0, 1, 3), (0, 2, 3)])
+
+    def test_xyz_wing_needs_the_wings_to_cover_the_pivot(self):
+        # wings {1,3} and {1,3} share two digits, so there is no single common digit Z
+        candidates = {(0, 0): {1, 2, 3}, (0, 3): {1, 3}, (1, 1): {1, 3}, (0, 1): {3, 4}}
+        before = {k: set(v) for k, v in candidates.items()}
+        steps = []
+        s.xyz_wing(self.blank(), candidates, steps)
+        self.assertEqual(candidates, before)
+        self.assertEqual(steps, [])
+
     def test_xy_wing(self):
         # pivot {1,2}, wings {1,3} (same row) and {2,3} (same column); 3 leaves the cell that sees both wings
         candidates = {
