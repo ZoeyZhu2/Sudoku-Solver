@@ -137,7 +137,7 @@ def updateBoard(board, candidates, steps):
 
     #strategies ordered simple -> complex. After any strategy makes progress, restart from the simplest.
     strategies = [naked_singles, hidden_singles, naked_pairs, hidden_pairs, pointing_pairs,
-                  naked_triples, box_line_reduction, x_wing, swordfish, jellyfish, xy_wing]
+                  naked_triples, hidden_triples, box_line_reduction, x_wing, swordfish, jellyfish, xy_wing]
 
     #placing a value deletes a key and eliminating only shrinks sets, so this changes iff progress was made
     def progress_marker():
@@ -596,6 +596,44 @@ def box_line_reduction(board, candidates, steps):
                     steps.append([[list(cell) for cell in cells], 0, "box line reduction", discarded])
                 for (r, c) in cells_to_check:
                     candidates[(r, c)].discard(candidate)
+    return board, candidates
+
+#all 27 units (9 rows, 9 columns, 9 boxes) as lists of (row, col) cells
+UNITS = (
+    [[(r, c) for c in range(9)] for r in range(9)] +
+    [[(r, c) for r in range(9)] for c in range(9)] +
+    [[(r, c) for r in range(b // 3 * 3, b // 3 * 3 + 3) for c in range(b % 3 * 3, b % 3 * 3 + 3)] for b in range(9)]
+)
+
+#hidden triples: three digits that only fit in the same three cells of a unit must fill those cells,
+#so every other candidate in those cells can be eliminated
+def hidden_triples(board, candidates, steps):
+    for unit in UNITS:
+        changed = True
+        while changed:
+            #recompute after each elimination so later triples never use stale cell lists
+            changed = False
+            cells_for = {}  #digit -> cells in this unit where it is still a candidate
+            for cell in unit:
+                if cell in candidates:
+                    for digit in candidates[cell]:
+                        cells_for.setdefault(digit, []).append(cell)
+            #digits with one cell are hidden singles, handled earlier
+            digits = [d for d, cells in cells_for.items() if 2 <= len(cells) <= 3]
+            for trio in combinations(digits, 3):
+                cells = set()
+                for digit in trio:
+                    cells.update(cells_for[digit])
+                if len(cells) != 3:
+                    continue
+                keep = set(trio)
+                discarded = [[r, c, v] for (r, c) in sorted(cells) for v in sorted(candidates[(r, c)] - keep)]
+                if discarded:
+                    steps.append([[list(cell) for cell in sorted(cells)], 0, "hidden triple", discarded])
+                    for r, c, v in discarded:
+                        candidates[(r, c)].discard(v)
+                    changed = True
+                    break
     return board, candidates
 
 #Fish (X-wing = size 2, Swordfish = size 3): pick `size` rows where a candidate appears in only 2..size cells.

@@ -236,6 +236,44 @@ class TestStrategies(unittest.TestCase):
         s.hidden_pairs(self.blank(), candidates, steps)
         self.assertEqual(len(steps), before)
 
+    def hidden_triple_row(self, extra_three=False):
+        # 1, 2, 3 only fit in (0,0), (0,3), (0,6); the far cell (0,8) takes other digits.
+        # The triple cells sit in different boxes so only the row unit can fire.
+        # 4, 5, 6 each fit in a single cell, so no other triple exists in this grid.
+        candidates = {
+            (0, 0): {1, 2, 4},
+            (0, 3): {2, 3, 5},
+            (0, 6): {1, 3, 6},
+            (0, 8): {7, 8, 9} | ({3} if extra_three else set()),
+        }
+        return candidates
+
+    def test_hidden_triple(self):
+        candidates = self.hidden_triple_row()
+        steps = []
+        s.hidden_triples(self.blank(), candidates, steps)
+        self.assertEqual(candidates[(0, 0)], {1, 2})
+        self.assertEqual(candidates[(0, 3)], {2, 3})
+        self.assertEqual(candidates[(0, 6)], {1, 3})
+        self.assertEqual(steps[0][2], "hidden triple")
+        self.assertEqual(sorted(tuple(d) for d in steps[0][3]), [(0, 0, 4), (0, 3, 5), (0, 6, 6)])
+
+    def test_hidden_triple_needs_exactly_three_cells(self):
+        candidates = self.hidden_triple_row(extra_three=True)  # 3 also fits in (0,8): four cells
+        before = {k: set(v) for k, v in candidates.items()}
+        steps = []
+        s.hidden_triples(self.blank(), candidates, steps)
+        self.assertEqual(candidates, before)
+        self.assertEqual(steps, [])
+
+    def test_hidden_triple_not_repeated_once_applied(self):
+        candidates = self.hidden_triple_row()
+        steps = []
+        s.hidden_triples(self.blank(), candidates, steps)
+        before = len(steps)
+        s.hidden_triples(self.blank(), candidates, steps)
+        self.assertEqual(len(steps), before)
+
     def test_x_wing_by_rows_and_by_columns(self):
         for by_row in (True, False):
             def cell(a, b):
