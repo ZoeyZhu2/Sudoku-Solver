@@ -38,7 +38,7 @@ def punch_holes(solution, count, rng):
             break
         old = board[r][c]
         board[r][c] = 0
-        if s.is_solvable(board):
+        if s.has_unique_solution(board):
             removed += 1
         else:
             board[r][c] = old
@@ -129,12 +129,26 @@ class TestCountSolutions(unittest.TestCase):
 
 
 class TestValidationAndInput(unittest.TestCase):
-    def test_is_solvable(self):
-        self.assertTrue(s.is_solvable(SAMPLE))
-        self.assertFalse(s.is_solvable([[0] * 9 for _ in range(9)]))  # many solutions
+    def test_has_unique_solution(self):
+        self.assertTrue(s.has_unique_solution(SAMPLE))
+        self.assertFalse(s.has_unique_solution([[0] * 9 for _ in range(9)]))  # many solutions
         dup = copy(SAMPLE)
         dup[0][2] = 5  # duplicate 5 in row 0
-        self.assertFalse(s.is_solvable(dup))
+        self.assertFalse(s.has_unique_solution(dup))
+
+    def test_validate_board_gives_specific_reasons(self):
+        s.validate_board(SAMPLE)  # no error
+        dup = copy(SAMPLE)
+        dup[0][2] = 5
+        with self.assertRaisesRegex(ValueError, "repeated"):
+            s.validate_board(dup)
+        with self.assertRaisesRegex(ValueError, "more than one"):
+            s.validate_board([[0] * 9 for _ in range(9)])
+        dead = [[0] * 9 for _ in range(9)]
+        dead[0] = [1, 2, 3, 4, 5, 6, 7, 8, 0]
+        dead[1][8] = 9
+        with self.assertRaisesRegex(ValueError, "no solution"):
+            s.validate_board(dead)
 
     def test_input_board(self):
         text = "".join(str(v) for row in SAMPLE for v in row)
@@ -152,7 +166,7 @@ class TestGenerateBoard(unittest.TestCase):
         for difficulty, empties in s.DIFFICULTY_CELLS_TO_REMOVE.items():
             board = s.generate_board(difficulty)
             self.assertEqual(sum(row.count(0) for row in board), empties, difficulty)
-            self.assertTrue(s.is_solvable(board), difficulty)
+            self.assertTrue(s.has_unique_solution(board), difficulty)
 
     def test_unknown_difficulty_raises(self):
         with self.assertRaises(ValueError):

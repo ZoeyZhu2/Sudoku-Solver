@@ -771,30 +771,34 @@ def update_candidates_around_three_in_a_box(board, candidates, i_one, i_two, i_t
                     candidates[(row,col)].discard(val_three)
     return candidates
 
-def is_solvable(board):
-    #check for duplicate values
-    #check rows
-    for row in range(9):
-        non_zero = [board[row][col] for col in range(9) if board[row][col] != 0]
-        if len(non_zero) != len(set(non_zero)):  # duplicate detected!
-            return False
-    #check cols
-    for col in range(9):
-        non_zero = [board[row][col] for row in range(9) if board[row][col] != 0]
-        if len(non_zero) != len(set(non_zero)):  # duplicate detected!
-            return False
-    #check boxes
-    for box in range(9):
-        non_zero = [board[row][col] for row in range(box // 3 * 3, box // 3 * 3 + 3) for col in range (box % 3 * 3, box % 3 * 3 + 3) if board[row][col] != 0]
-        if len(non_zero) != len(set(non_zero)):  # duplicate detected!
-            return False
-            
-    #see if there are multiple solutions or no solution
-    copy_board = [row[:] for row in board]
-    num_solutions = count_solutions(copy_board, 0)
-    if (num_solutions != 1):
+def has_duplicates(board):
+    #True if any row, column, or box contains the same nonzero value twice
+    units = []
+    for i in range(9):
+        units.append([board[i][j] for j in range(9)])
+        units.append([board[j][i] for j in range(9)])
+        units.append([board[i // 3 * 3 + j // 3][i % 3 * 3 + j % 3] for j in range(9)])
+    for unit in units:
+        non_zero = [v for v in unit if v != 0]
+        if len(non_zero) != len(set(non_zero)):
+            return True
+    return False
+
+def has_unique_solution(board):
+    #a well-formed puzzle: no repeated values and exactly one way to fill it in
+    if has_duplicates(board):
         return False
-    return True
+    return count_solutions([row[:] for row in board]) == 1
+
+def validate_board(board):
+    #raises ValueError saying specifically why a board is not a valid puzzle
+    if has_duplicates(board):
+        raise ValueError("A number is repeated in a row, column, or box")
+    num_solutions = count_solutions([row[:] for row in board])
+    if num_solutions == 0:
+        raise ValueError("This board has no solution")
+    if num_solutions > 1:
+        raise ValueError("This board has more than one solution")
 
 #counts solutions of board, stopping once it reaches 2 (all that uniqueness checks need)
 def count_solutions(board, count=0):
@@ -891,7 +895,7 @@ def generate_board(difficulty, max_attempts=20):
                 break
             removed = board[row][col]
             board[row][col] = 0
-            if is_solvable(board):
+            if has_unique_solution(board):
                 deleted += 1
             else:
                 board[row][col] = removed  #removal breaks uniqueness, put it back
@@ -912,8 +916,7 @@ def input_board(board_string):
         if board_string[i] not in valid_values:
             raise ValueError("Invalid character")
         board[i // 9][i % 9] = int(board_string[i])
-    if not is_solvable(board):
-        raise ValueError("Invalid board")
+    validate_board(board)
     return board
 
 

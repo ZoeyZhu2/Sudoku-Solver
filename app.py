@@ -13,8 +13,10 @@ def index():
 def solve():
     data = request.json
     board = data["board"]
-    if not solver.is_solvable(board):
-        return jsonify({"error": "Invalid board"}), 400
+    try:
+        solver.validate_board(board)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
     solution, steps, solved = solver.solve(board)
     if not solved:
         return jsonify({"error": "Could not solve"}), 400
