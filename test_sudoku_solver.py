@@ -167,6 +167,7 @@ class TestGenerateBoard(unittest.TestCase):
             board = s.generate_board(difficulty)
             self.assertEqual(sum(row.count(0) for row in board), empties, difficulty)
             self.assertTrue(s.has_unique_solution(board), difficulty)
+            self.assertTrue(s.solve(board)[2], f"{difficulty} puzzle needs guessing")
 
     def test_unknown_difficulty_raises(self):
         with self.assertRaises(ValueError):

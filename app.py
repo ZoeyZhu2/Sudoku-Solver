@@ -53,15 +53,9 @@ def generate():
         # get the difficulty string ("easy", "medium", "hard", "super hard") from the request
         data = request.json
         difficulty = data["difficulty"]
-        # retry up to 10 times if solver gets stuck (with human strategies, not backtracking)
-        for attempt in range(10):
-            board = solver.generate_board(difficulty)
-            solution, steps, solved = solver.solve([row[:] for row in board])
-            if solved:
-                break
-        else:
-            return jsonify({"error": "Could not generate solvable board"}), 500
-        
+        # generate_board only returns puzzles the human strategies can solve (no backtracking)
+        board = solver.generate_board(difficulty)
+        solution, steps, solved = solver.solve([row[:] for row in board])
 
         # compute initial candidates — same logic as /solve
         initial_candidates = {}

@@ -877,7 +877,8 @@ def fill_board(board):
 
 DIFFICULTY_CELLS_TO_REMOVE = {"easy": 35, "medium": 45, "hard": 52, "super hard": 58}
 
-def generate_board(difficulty, max_attempts=20):
+def generate_board(difficulty, max_attempts=50):
+    #returns a puzzle with a unique solution that the logic strategies in solve() can finish (no guessing)
     if difficulty not in DIFFICULTY_CELLS_TO_REMOVE:
         raise ValueError(f"Unknown difficulty: {difficulty!r}")
     num_to_delete = DIFFICULTY_CELLS_TO_REMOVE[difficulty]
@@ -899,11 +900,15 @@ def generate_board(difficulty, max_attempts=20):
                 deleted += 1
             else:
                 board[row][col] = removed  #removal breaks uniqueness, put it back
+        if not solve(board)[2]:
+            continue  #unique, but needs guessing, so throw it away
         if deleted == num_to_delete:
             return board
         if deleted > best_deleted:
             best, best_deleted = board, deleted
-    #couldn't hit the target; return the emptiest unique puzzle found
+    if best is None:
+        raise RuntimeError(f"Could not generate a logic-solvable {difficulty!r} puzzle")
+    #couldn't hit the target; return the emptiest logic-solvable puzzle found
     return best
 
 def input_board(board_string):
