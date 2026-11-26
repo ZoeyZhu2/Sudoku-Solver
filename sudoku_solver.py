@@ -356,7 +356,7 @@ def naked_pairs(board, candidates, steps):
                 box_col_start = cell_one[1] // 3 * 3
                 cells_to_check = [(r,c) for r in range(box_row_start, box_row_start + 3)
                     for c in range(box_col_start, box_col_start + 3)
-                    if (r,c) != cell_one and (r,c) != cell_two and (r,c in candidates)
+                    if (r,c) != cell_one and (r,c) != cell_two and ((r, c) in candidates)
                 ]
                 discarded = get_discards(candidates, cells_to_check, {p, q})
                 if discarded:
@@ -581,7 +581,7 @@ def box_line_reduction(board, candidates, steps):
                         candidate_cells[candidate].append((row, col))
                     else:
                         candidate_cells[candidate] = [(row,col)]
-        potential = {candidate: cells for candidate, cells in candidate_cells.items() if len(cells) <= 2}
+        potential = {candidate: cells for candidate, cells in candidate_cells.items() if len(cells) <= 3}
         #if cells are all in the same box
         for candidate, cells in potential.items():
             boxes = set(cell[0] // 3 for cell in cells) 
@@ -682,32 +682,37 @@ def swordfish(board, candidates, steps):
 #XY-wing: only works for cells with two candidates. Take "pivot" cell that sees cells 1 and 2. Cells 1 and 2 each contain two candidates, B and C, and A and C. They must have candidates in common with pivot (which has, say A, B). Then any cells that see with cells 1 and 2 cannot have C.
 #see: share row/col/box with a cell
 def xy_wing(board, candidates, steps):
-    #finding all cells with two candidates
-    two_candidates = {} #location -> the two candidates
-    #These are the only cells that can be a pivot or wing in XY-wing.
-    for (row,col) in candidates:
-        if len(candidates[(row, col)]) == 2:
-            two_candidates[(row, col)] = candidates[(row, col)]
-    
+    #cells that start with two candidates. Eliminations below shrink the live sets, so every use
+    #re-checks the cell still has exactly two candidates instead of trusting this list.
+    two_candidates = [cell for cell in candidates if len(candidates[cell]) == 2]
+
     #a cell sees another if it is in the same row, col, or box
     def sees(r1, c1, r2, c2):
         return r1 == r2 or c1 == c2 or (r1 // 3 == r2 // 3 and c1 // 3 == c2 // 3)
-    
+
     #Try every 2-candidate cell as the pivot
     for (row, col) in two_candidates:
-        pivot_cands = two_candidates[(row, col)]
+        if len(candidates[(row, col)]) != 2:
+            continue
+        pivot_cands = set(candidates[(row, col)])
         #Find all valid wings for this pivot: cells that are not the pivot itself, see the pivot, and share exactly one candidate with it
         wings = [(i, j) for (i, j) in two_candidates
             if (i != row or j != col)
+            and len(candidates[(i, j)]) == 2
             and sees(row, col, i, j)
-            and len(two_candidates[(i, j)] & pivot_cands) == 1]
-        
+            and len(candidates[(i, j)] & pivot_cands) == 1]
+
         #try every pair of wings
         for idx, (i_one, j_one) in enumerate(wings):
             for (i_two, j_two) in wings[idx + 1:]:
+                #eliminations from earlier pairs may have changed these cells
+                if len(candidates[(i_one, j_one)]) != 2 or len(candidates[(i_two, j_two)]) != 2:
+                    continue
+                if candidates[(row, col)] != pivot_cands:
+                    continue
 
                 #make sure the two wings share a candidate with each other but not with the pivot
-                wing_set = two_candidates[(i_one, j_one)] & two_candidates[(i_two, j_two)]
+                wing_set = candidates[(i_one, j_one)] & candidates[(i_two, j_two)]
                 if len(wing_set) == 1 and not (wing_set & pivot_cands):
                     #get where the two wings intersect
                     val = next(iter(wing_set))
