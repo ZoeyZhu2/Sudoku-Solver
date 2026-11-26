@@ -887,33 +887,36 @@ def fill_board(board):
             board[i][j] = 0
     return False
 
-def generate_board(difficulty):
-    print(f"generating board, difficulty: {difficulty}")
-    board = generate_solved_board()
-    print("solved board generated")
-    num_to_delete = 0
-    if difficulty == "easy":
-        num_to_delete = 35
-    elif difficulty == "medium":
-        num_to_delete = 45
-    elif difficulty == "hard":
-        num_to_delete = 52
-    elif difficulty == "super hard":
-        num_to_delete = 58
-    print(f"num_to_delete: {num_to_delete}")
-    deleted = 0
-    while deleted < num_to_delete:
-        row = random.randint(0, 8)
-        col = random.randint(0, 8)
-        if board[row][col] == 0:
-            continue
-        new_board = [r[:] for r in board]
-        new_board[row][col] = 0
-        if is_solvable(new_board):
+DIFFICULTY_CELLS_TO_REMOVE = {"easy": 35, "medium": 45, "hard": 52, "super hard": 58}
+
+def generate_board(difficulty, max_attempts=20):
+    if difficulty not in DIFFICULTY_CELLS_TO_REMOVE:
+        raise ValueError(f"Unknown difficulty: {difficulty!r}")
+    num_to_delete = DIFFICULTY_CELLS_TO_REMOVE[difficulty]
+
+    best = None
+    best_deleted = -1
+    for attempt in range(max_attempts):
+        board = generate_solved_board()
+        #try each cell exactly once in random order, so this always terminates
+        cells = [(r, c) for r in range(9) for c in range(9)]
+        random.shuffle(cells)
+        deleted = 0
+        for row, col in cells:
+            if deleted >= num_to_delete:
+                break
+            removed = board[row][col]
             board[row][col] = 0
-            deleted += 1
-            print(f"deleted {deleted}")
-    return board
+            if is_solvable(board):
+                deleted += 1
+            else:
+                board[row][col] = removed  #removal breaks uniqueness, put it back
+        if deleted == num_to_delete:
+            return board
+        if deleted > best_deleted:
+            best, best_deleted = board, deleted
+    #couldn't hit the target; return the emptiest unique puzzle found
+    return best
 
 def input_board(board_string):
     #input will be an 81-char string
