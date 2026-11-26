@@ -96,9 +96,8 @@ def solve(board):
     steps = list() #contains list of cells solved: [[list of cells], value_placed (0 if none), strategy, [[row, col, candidates discarded],...] (list of cells and their updated candidates)]
     new_board = [row[:] for row in board]
     new_board, candidates = updateBoard(new_board, candidates, steps)
-    if check(new_board) == False:
-        return "stuck"
-    return new_board, steps
+    #always returns (board, steps, solved); on failure board/steps hold the partial progress
+    return new_board, steps, check(new_board)
 
 #updates candidates for a particular cell.
 def update_candidates_cell(board, candidates, i, j):
@@ -136,56 +135,23 @@ def updateBoard(board, candidates, steps):
     new_board = [row[:] for row in board]
     new_candidates = {key: set(value) for key, value in candidates.items()}
 
-    updated = True
+    #strategies ordered simple -> complex. After any strategy makes progress, restart from the simplest.
+    strategies = [naked_singles, hidden_singles, naked_pairs, hidden_pairs, pointing_pairs,
+                  naked_triples, box_line_reduction, x_wing, swordfish, xy_wing]
 
-    while (updated):
-        old_candidates = {key: set(value) for key, value in new_candidates.items()}
-        #solving in a chiastic order of complexity from simple -> complex -> simple
-        #naked singles: only one candidate
-        new_board, new_candidates = naked_singles(new_board, new_candidates, steps)
-        old_candidates = {key: set(value) for key, value in new_candidates.items()}
-        #hidden singles: a number can only go in one cell in a row/column/box, even if that cell has multiple candidates
-        new_board, new_candidates = hidden_singles(new_board, new_candidates, steps)
-        old_candidates = {key: set(value) for key, value in new_candidates.items()}
-        #naked pairs: remove candidates if there's two cells with the same 2 candidates
-        new_board, new_candidates = naked_pairs(new_board, new_candidates, steps)
-        if old_candidates != new_candidates:
-            continue
-        old_candidates = {key: set(value) for key, value in new_candidates.items()}
-        #hidden pairs: two numbers only appear in two cells within a unit, so all other candidates in those cells can be eliminated
-        new_board, new_candidates = hidden_pairs(new_board, new_candidates, steps)
-        if old_candidates != new_candidates:
-            continue
-        old_candidates = {key: set(value) for key, value in new_candidates.items()}        
-        #pointing pairs: if a candidate IN A BOX only appears in ONE row or col IN THAT BOX, it can be eliminated from that row/col outside of the box
-        new_board, new_candidates = pointing_pairs(new_board, new_candidates, steps)
-        if old_candidates != new_candidates:
-            continue
-        old_candidates = {key: set(value) for key, value in new_candidates.items()}      
-        #naked triples: three cells in a unit share the same 3 candidates
-        new_board, new_candidates = naked_triples(new_board, new_candidates, steps)
-        if old_candidates != new_candidates:
-            continue
-        old_candidates = {key: set(value) for key, value in new_candidates.items()}
-        #box line reduction: if a candidate IN A ROW/COL only appears in ONE box IN THE ROW/COL, it can be eliminated from that box outside of the ROW/COL
-        new_board, new_candidates = box_line_reduction(new_board, new_candidates, steps)
-        if old_candidates != new_candidates:
-            continue
-        old_candidates = {key: set(value) for key, value in new_candidates.items()}
-        #X-wing: only two cells for a candidate in two diff rows/cols, and they appear in the same cols/rows, then the candidate can be eliminated from the rest of the cols outside the rows or rows outside of the cols
-        new_board, new_candidates = x_wing(new_board, new_candidates, steps)
-        if old_candidates != new_candidates:
-            continue
-        old_candidates = {key: set(value) for key, value in new_candidates.items()}   
-        #Swordfish: only two cells for a candidate in 3 diff rows/cols, and they appear in the same 3 cols/rows, then the candidate can be eliminated from the rest of the cols outside of the rows or the rows outside of the cols
-        new_board, new_candidates = swordfish(new_board, new_candidates, steps)
-        if old_candidates != new_candidates:
-            continue
-        old_candidates = {key: set(value) for key, value in new_candidates.items()}
-        #XY-wing: a cell containing two values intersects two other cells each containing a value from the middle cell and a shared third value (each cell has 2 values). Then everything else in the units of the two wing cells cannot contain the value shared by the wing cells. 
-        new_board, new_candidates = xy_wing(new_board, new_candidates, steps)
-        if old_candidates == new_candidates:
-            updated = False
+    #placing a value deletes a key and eliminating only shrinks sets, so this changes iff progress was made
+    def progress_marker():
+        return (len(new_candidates), sum(len(v) for v in new_candidates.values()))
+
+    progress = True
+    while progress:
+        progress = False
+        for strategy in strategies:
+            marker = progress_marker()
+            new_board, new_candidates = strategy(new_board, new_candidates, steps)
+            if progress_marker() != marker:
+                progress = True
+                break
     return new_board, new_candidates
         
 def get_discards(candidates, cells_to_check, values_to_remove):
@@ -331,12 +297,13 @@ def naked_pairs(board, candidates, steps):
                     if col != cell_one[1] and col != cell_two[1]
                     and (row, col) in candidates]
                 discarded = get_discards(candidates, cells_to_check, {p, q})
-                steps.append([
-                    [[cell_one[0], cell_one[1]], [cell_two[0], cell_two[1]]],
-                    0,
-                    "naked pair",
-                    discarded
-                ])
+                if discarded:
+                    steps.append([
+                        [[cell_one[0], cell_one[1]], [cell_two[0], cell_two[1]]],
+                        0,
+                        "naked pair",
+                        discarded
+                    ])
                 candidates = update_candidates_around_two_in_a_row(board, candidates, row, cell_one[1], cell_two[1], p, q)
     #check columns
     for col in range(9):
@@ -359,12 +326,13 @@ def naked_pairs(board, candidates, steps):
                     if row != cell_one[0] and row != cell_two[0]
                     and (row, col) in candidates]
                 discarded = get_discards(candidates, cells_to_check, {p, q})
-                steps.append([
-                    [[cell_one[0], cell_one[1]], [cell_two[0], cell_two[1]]],
-                    0,
-                    "naked pair",
-                    discarded
-                ])
+                if discarded:
+                    steps.append([
+                        [[cell_one[0], cell_one[1]], [cell_two[0], cell_two[1]]],
+                        0,
+                        "naked pair",
+                        discarded
+                    ])
                 candidates = update_candidates_around_two_in_a_col(board, candidates, cell_one[0], cell_two[0], col, p, q)       
     #check boxes
     for box in range (9):
@@ -391,12 +359,13 @@ def naked_pairs(board, candidates, steps):
                     if (r,c) != cell_one and (r,c) != cell_two and (r,c in candidates)
                 ]
                 discarded = get_discards(candidates, cells_to_check, {p, q})
-                steps.append([
-                    [[cell_one[0], cell_one[1]], [cell_two[0], cell_two[1]]],
-                    0,
-                    "naked pair",
-                    discarded
-                ])
+                if discarded:
+                    steps.append([
+                        [[cell_one[0], cell_one[1]], [cell_two[0], cell_two[1]]],
+                        0,
+                        "naked pair",
+                        discarded
+                    ])
                 candidates = update_candidates_around_two_in_a_box(board, candidates, cell_one[0], cell_two[0], cell_one[1], cell_two[1], p, q)       
     return board, candidates
 
@@ -423,8 +392,9 @@ def hidden_pairs(board, candidates, steps):
                     if twice[cand_1] == twice[cand_2]: #since the order of the location tuples will be the same
                     #update candidates
                         cell_one, cell_two = twice[cand_1]
-                        discarded = get_discards(candidates, [cell_one, cell_two], candidates[cell_one] | candidates[cell_two] - {cand_1, cand_2})
-                        steps.append([[[cell_one[0], cell_one[1]], [cell_two[0], cell_two[1]]], 0, "hidden pair", discarded])
+                        discarded = get_discards(candidates, [cell_one, cell_two], (candidates[cell_one] | candidates[cell_two]) - {cand_1, cand_2})
+                        if discarded:
+                            steps.append([[[cell_one[0], cell_one[1]], [cell_two[0], cell_two[1]]], 0, "hidden pair", discarded])
                         candidates[cell_one] = {cand_1, cand_2}
                         candidates[cell_two] = {cand_1, cand_2}
                         candidates = update_candidates_around_two_in_a_row(board, candidates, row, cell_one[1], cell_two[1], cand_1, cand_2)
@@ -448,8 +418,9 @@ def hidden_pairs(board, candidates, steps):
                     if twice[cand_1] == twice[cand_2]: #since the order of the location tuples will be the same
                     #update candidates
                         cell_one, cell_two = twice[cand_1]
-                        discarded = get_discards(candidates, [cell_one, cell_two], candidates[cell_one] | candidates[cell_two] - {cand_1, cand_2})
-                        steps.append([[[cell_one[0], cell_one[1]], [cell_two[0], cell_two[1]]], 0, "hidden pair", discarded])
+                        discarded = get_discards(candidates, [cell_one, cell_two], (candidates[cell_one] | candidates[cell_two]) - {cand_1, cand_2})
+                        if discarded:
+                            steps.append([[[cell_one[0], cell_one[1]], [cell_two[0], cell_two[1]]], 0, "hidden pair", discarded])
                         candidates[cell_one] = {cand_1, cand_2}
                         candidates[cell_two] = {cand_1, cand_2}
                         candidates = update_candidates_around_two_in_a_col(board, candidates, cell_one[0], cell_two[0], col, cand_1, cand_2)
@@ -473,8 +444,9 @@ def hidden_pairs(board, candidates, steps):
                     if twice[cand_1] == twice[cand_2]: #since the order of the location tuples will be the same
                     #update candidates
                         cell_one, cell_two = twice[cand_1]
-                        discarded = get_discards(candidates, [cell_one, cell_two], candidates[cell_one] | candidates[cell_two] - {cand_1, cand_2})
-                        steps.append([[[cell_one[0], cell_one[1]], [cell_two[0], cell_two[1]]], 0, "hidden pair", discarded])
+                        discarded = get_discards(candidates, [cell_one, cell_two], (candidates[cell_one] | candidates[cell_two]) - {cand_1, cand_2})
+                        if discarded:
+                            steps.append([[[cell_one[0], cell_one[1]], [cell_two[0], cell_two[1]]], 0, "hidden pair", discarded])
                         candidates[cell_one] = {cand_1, cand_2}
                         candidates[cell_two] = {cand_1, cand_2}
                         candidates = update_candidates_around_two_in_a_box(board, candidates, cell_one[0], cell_two[0], cell_one[1], cell_two[1], cand_1, cand_2)
@@ -959,7 +931,7 @@ def input_board(board_string):
 
 
 if __name__ == "__main__":
-    print(solve(sudoku_board))
+    print(solve(sudoku_board)[:2])
 #only run if I am running this directly
 
 #Next Steps:

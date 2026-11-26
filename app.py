@@ -15,10 +15,9 @@ def solve():
     board = data["board"]
     if not solver.is_solvable(board):
         return jsonify({"error": "Invalid board"}), 400
-    result = solver.solve(board)
-    if result == "stuck":
+    solution, steps, solved = solver.solve(board)
+    if not solved:
         return jsonify({"error": "Could not solve"}), 400
-    solution, steps = result
 
     # compute initial candidates from the input board
     initial_candidates = {}
@@ -55,14 +54,13 @@ def generate():
         # retry up to 10 times if solver gets stuck (with human strategies, not backtracking)
         for attempt in range(10):
             board = solver.generate_board(difficulty)
-            result = solver.solve([row[:] for row in board])
-            if result != "stuck":
+            solution, steps, solved = solver.solve([row[:] for row in board])
+            if solved:
                 break
         else:
             return jsonify({"error": "Could not generate solvable board"}), 500
         
-        solution, steps = result
-        
+
         # compute initial candidates — same logic as /solve
         initial_candidates = {}
         for i in range(9):
