@@ -835,29 +835,52 @@ def is_solvable(board):
         return False
     return True
 
-#just checking up to 2
-def count_solutions(board, count):
-    if count >= 2: #stopping at 2
-        return count
-    i, j = 0, 0 #this will be the first empty cell
-    empty = False
-    for row in range(9):
-        for col in range(9):
-            if board[row][col] == 0:
-                empty = True
-                i, j = row, col
-                break
-        if empty:
-            break
-    if empty == False:
-        return count + 1
-    #go step by step trying every possible number at every step to get every solution
-    for test in range(1, 10):
-        if is_valid(board, i, j, test):
-            board[i][j] = test
-            count = count_solutions(board, count)
-            board[i][j] = 0  #resetting board[i][j]
-    return count
+#counts solutions of board, stopping once it reaches 2 (all that uniqueness checks need)
+def count_solutions(board, count=0):
+    #bitmasks of used digits per row/col/box, so candidates for a cell are one bitwise op
+    rows, cols, boxes = [0] * 9, [0] * 9, [0] * 9
+    empties = []
+    for r in range(9):
+        for c in range(9):
+            v = board[r][c]
+            if v == 0:
+                empties.append((r, c))
+            else:
+                bit = 1 << v
+                rows[r] |= bit
+                cols[c] |= bit
+                boxes[r // 3 * 3 + c // 3] |= bit
+
+    def search(remaining, found):
+        if found >= 2:
+            return found
+        if not remaining:
+            return found + 1
+        #most constrained cell first: fewest options means the smallest search tree
+        best_idx, best_mask, best_n = -1, 0, 10
+        for idx, (r, c) in enumerate(remaining):
+            mask = ~(rows[r] | cols[c] | boxes[r // 3 * 3 + c // 3]) & 0b1111111110
+            n = bin(mask).count("1")
+            if n < best_n:
+                best_idx, best_mask, best_n = idx, mask, n
+                if n <= 1:
+                    break
+        if best_n == 0:
+            return found  #dead end
+        r, c = remaining[best_idx]
+        rest = remaining[:best_idx] + remaining[best_idx + 1:]
+        b = r // 3 * 3 + c // 3
+        for v in range(1, 10):
+            bit = 1 << v
+            if best_mask & bit:
+                rows[r] |= bit; cols[c] |= bit; boxes[b] |= bit
+                found = search(rest, found)
+                rows[r] &= ~bit; cols[c] &= ~bit; boxes[b] &= ~bit
+                if found >= 2:
+                    return found
+        return found
+
+    return search(empties, count)
 
 def generate_solved_board():
     board = [[0] * 9 for i in range(9)]
