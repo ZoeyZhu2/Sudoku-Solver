@@ -292,6 +292,37 @@ class TestStrategies(unittest.TestCase):
                     for x in (2, 6):
                         self.assertNotIn(7, candidates[cell(line, x)])
 
+    def test_skyscraper_by_rows_and_by_columns(self):
+        for by_row in (True, False):
+            def cell(a, b):
+                return (a, b) if by_row else (b, a)
+            candidates = all_cells_candidates({1, 7})
+            # 7 has two cells in line 1 (positions 2 and 4) and in line 5 (positions 2 and 5): base 2, ends 4 and 5
+            for line, keep in ((1, (2, 4)), (5, (2, 5))):
+                for x in range(9):
+                    if x not in keep:
+                        candidates[cell(line, x)].discard(7)
+            steps = []
+            s.skyscraper(self.blank(), candidates, steps)
+            self.assertEqual(steps[0][2], "skyscraper")
+            expected = {cell(3, 4), cell(4, 4), cell(0, 5), cell(2, 5)}  # see both roof ends
+            self.assertEqual({(r, c) for r, c, v in steps[0][3]}, expected)
+            for target in expected:
+                self.assertNotIn(7, candidates[target])
+            self.assertIn(7, candidates[cell(3, 5)])  # sees only one end
+            self.assertIn(7, candidates[cell(1, 2)])  # the base keeps its 7
+
+    def test_skyscraper_needs_exactly_one_shared_base(self):
+        # two cells each in the same two columns is an X-wing, not a skyscraper
+        candidates = all_cells_candidates({1, 7})
+        for line in (1, 5):
+            for x in range(9):
+                if x not in (2, 4):
+                    candidates[(line, x)].discard(7)
+        steps = []
+        s.skyscraper(self.blank(), candidates, steps)
+        self.assertEqual(steps, [])
+
     def test_swordfish(self):
         candidates = all_cells_candidates({1, 2, 7})
         for r in (0, 3, 6):

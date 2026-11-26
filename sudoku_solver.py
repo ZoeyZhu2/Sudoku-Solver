@@ -137,7 +137,7 @@ def updateBoard(board, candidates, steps):
 
     #strategies ordered simple -> complex. After any strategy makes progress, restart from the simplest.
     strategies = [naked_singles, hidden_singles, naked_pairs, hidden_pairs, pointing_pairs,
-                  naked_triples, hidden_triples, box_line_reduction, x_wing, swordfish, jellyfish, xy_wing, xyz_wing]
+                  naked_triples, hidden_triples, box_line_reduction, x_wing, skyscraper, swordfish, jellyfish, xy_wing, xyz_wing]
 
     #placing a value deletes a key and eliminating only shrinks sets, so this changes iff progress was made
     def progress_marker():
@@ -675,6 +675,42 @@ def swordfish(board, candidates, steps):
 
 def jellyfish(board, candidates, steps):
     return fish(board, candidates, steps, 4, "jellyfish")
+
+#Skyscraper: a digit has exactly two cells in each of two rows, and one column is shared (the base).
+#The other two cells (the roof ends) are in different columns. If the digit is not in one end it is in the
+#other, so it can be eliminated from any cell that sees both ends. Also works with rows and columns swapped.
+def skyscraper(board, candidates, steps):
+    for value in range(1, 10):
+        for by_row in (True, False):
+            def cell_at(line, cross):
+                return (line, cross) if by_row else (cross, line)
+            #line -> positions of value, for lines where it has exactly two cells (a strong link)
+            links = {}
+            for line in range(9):
+                cross = [x for x in range(9)
+                    if cell_at(line, x) in candidates and value in candidates[cell_at(line, x)]]
+                if len(cross) == 2:
+                    links[line] = set(cross)
+            for line_one, line_two in combinations(links, 2):
+                shared = links[line_one] & links[line_two]
+                if len(shared) != 1:
+                    continue  #no shared base, or both shared (that is an X-wing)
+                base = next(iter(shared))
+                end_one = cell_at(line_one, next(iter(links[line_one] - shared)))
+                end_two = cell_at(line_two, next(iter(links[line_two] - shared)))
+                cells_to_check = [cell for cell in candidates
+                    if value in candidates[cell]
+                    and cell != end_one and cell != end_two
+                    and sees(cell[0], cell[1], end_one[0], end_one[1])
+                    and sees(cell[0], cell[1], end_two[0], end_two[1])]
+                discarded = get_discards(candidates, cells_to_check, {value})
+                if discarded:
+                    key_cells = [list(cell_at(line_one, base)), list(cell_at(line_two, base)),
+                                 list(end_one), list(end_two)]
+                    steps.append([key_cells, 0, "skyscraper", discarded])
+                    for cell in cells_to_check:
+                        candidates[cell].discard(value)
+    return board, candidates
 
 #a cell sees another if it is in the same row, col, or box
 def sees(r1, c1, r2, c2):
