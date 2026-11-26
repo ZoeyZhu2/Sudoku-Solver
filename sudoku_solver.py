@@ -137,7 +137,7 @@ def updateBoard(board, candidates, steps):
 
     #strategies ordered simple -> complex. After any strategy makes progress, restart from the simplest.
     strategies = [naked_singles, hidden_singles, naked_pairs, hidden_pairs, pointing_pairs,
-                  naked_triples, hidden_triples, box_line_reduction, x_wing, skyscraper, swordfish, jellyfish, xy_wing, xyz_wing]
+                  naked_triples, hidden_triples, box_line_reduction, x_wing, skyscraper, simple_coloring, swordfish, jellyfish, xy_wing, xyz_wing]
 
     #placing a value deletes a key and eliminating only shrinks sets, so this changes iff progress was made
     def progress_marker():
@@ -711,6 +711,65 @@ def skyscraper(board, candidates, steps):
                     for cell in cells_to_check:
                         candidates[cell].discard(value)
     return board, candidates
+
+#Simple coloring: for one digit, a unit where it fits in exactly two cells is a strong link (exactly one of the two
+#is true). Linked cells form chains that can be colored in two alternating colors, and in each chain one whole
+#color is true and the other is false.
+#  wrap: two cells of the same color see each other, so that color is false -> remove the digit from all of it.
+#  trap: a cell outside the chain sees both colors, so it can't hold the digit either way.
+def simple_coloring(board, candidates, steps):
+    for value in range(1, 10):
+        #restart after every elimination, because it can break the links of other chains
+        while coloring_step(candidates, steps, value):
+            pass
+    return board, candidates
+
+def coloring_step(candidates, steps, value):
+    #strong links: units where value has exactly two cells
+    links = {}
+    for unit in UNITS:
+        cells = [cell for cell in unit if cell in candidates and value in candidates[cell]]
+        if len(cells) == 2:
+            a, b = cells
+            links.setdefault(a, set()).add(b)
+            links.setdefault(b, set()).add(a)
+    seen = set()
+    for start in links:
+        if start in seen:
+            continue
+        color = {start: 0}
+        queue = [start]
+        while queue:
+            cell = queue.pop()
+            for neighbor in links[cell]:
+                if neighbor not in color:
+                    color[neighbor] = 1 - color[cell]
+                    queue.append(neighbor)
+        seen.update(color)
+        groups = [sorted(c for c in color if color[c] == k) for k in (0, 1)]
+        chain_cells = [list(c) for c in sorted(color)]
+
+        #wrap: a color with two cells that see each other must be the false one
+        for group in groups:
+            if any(sees(a[0], a[1], b[0], b[1]) for a, b in combinations(group, 2)):
+                discarded = get_discards(candidates, group, {value})
+                steps.append([chain_cells, 0, "simple coloring", discarded])
+                for cell in group:
+                    candidates[cell].discard(value)
+                return True
+
+        #trap: an outside cell that sees both colors
+        targets = [cell for cell in sorted(candidates)
+            if value in candidates[cell] and cell not in color
+            and any(sees(cell[0], cell[1], g[0], g[1]) for g in groups[0])
+            and any(sees(cell[0], cell[1], g[0], g[1]) for g in groups[1])]
+        if targets:
+            discarded = get_discards(candidates, targets, {value})
+            steps.append([chain_cells, 0, "simple coloring", discarded])
+            for cell in targets:
+                candidates[cell].discard(value)
+            return True
+    return False
 
 #a cell sees another if it is in the same row, col, or box
 def sees(r1, c1, r2, c2):

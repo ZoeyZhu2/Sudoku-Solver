@@ -323,6 +323,44 @@ class TestStrategies(unittest.TestCase):
         s.skyscraper(self.blank(), candidates, steps)
         self.assertEqual(steps, [])
 
+    def seven_cells(self, cells):
+        return {cell: {7} for cell in cells}  # a single digit, so only one coloring runs
+
+    def test_simple_coloring_wrap(self):
+        # chain (0,0)-(5,0)-(5,4)-(1,4)-(1,1) alternates colors: (0,0),(5,4),(1,1) vs (5,0),(1,4).
+        # (0,0) and (1,1) share box 0 (which has a third 7 at (2,2), so it is not a link), so that color is false.
+        chain = [(0, 0), (5, 0), (5, 4), (1, 4), (1, 1)]
+        candidates = self.seven_cells(chain + [(2, 2)])
+        steps = []
+        s.simple_coloring(self.blank(), candidates, steps)
+        for cell in [(0, 0), (5, 4), (1, 1)]:
+            self.assertNotIn(7, candidates[cell])
+        for cell in [(5, 0), (1, 4), (2, 2)]:
+            self.assertIn(7, candidates[cell])
+        self.assertEqual(steps[0][2], "simple coloring")
+        self.assertEqual(sorted(tuple(d) for d in steps[0][3]), [(0, 0, 7), (1, 1, 7), (5, 4, 7)])
+
+    def test_simple_coloring_trap(self):
+        # chain (0,0)-(5,0)-(5,4)-(1,4). (1,1) sees (0,0) (box 0) and (1,4) (row 1), which have opposite colors.
+        # Extra 7s at (2,2) and (1,8) keep box 0 and row 1 from becoming links themselves.
+        chain = [(0, 0), (5, 0), (5, 4), (1, 4)]
+        candidates = self.seven_cells(chain + [(1, 1), (2, 2), (1, 8)])
+        steps = []
+        s.simple_coloring(self.blank(), candidates, steps)
+        self.assertNotIn(7, candidates[(1, 1)])
+        for cell in chain + [(2, 2), (1, 8)]:
+            self.assertIn(7, candidates[cell])
+        self.assertEqual([tuple(d) for d in steps[0][3]], [(1, 1, 7)])
+
+    def test_simple_coloring_does_nothing_without_a_contradiction(self):
+        chain = [(0, 0), (5, 0), (5, 4), (1, 4)]
+        candidates = self.seven_cells(chain)
+        before = {k: set(v) for k, v in candidates.items()}
+        steps = []
+        s.simple_coloring(self.blank(), candidates, steps)
+        self.assertEqual(candidates, before)
+        self.assertEqual(steps, [])
+
     def test_swordfish(self):
         candidates = all_cells_candidates({1, 2, 7})
         for r in (0, 3, 6):
