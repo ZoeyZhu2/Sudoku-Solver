@@ -137,7 +137,7 @@ def updateBoard(board, candidates, steps):
 
     #strategies ordered simple -> complex. After any strategy makes progress, restart from the simplest.
     strategies = [naked_singles, hidden_singles, naked_pairs, hidden_pairs, pointing_pairs,
-                  naked_triples, box_line_reduction, x_wing, swordfish, xy_wing]
+                  naked_triples, box_line_reduction, x_wing, swordfish, jellyfish, xy_wing]
 
     #placing a value deletes a key and eliminating only shrinks sets, so this changes iff progress was made
     def progress_marker():
@@ -634,6 +634,9 @@ def x_wing(board, candidates, steps):
 
 def swordfish(board, candidates, steps):
     return fish(board, candidates, steps, 3, "swordfish")
+
+def jellyfish(board, candidates, steps):
+    return fish(board, candidates, steps, 4, "jellyfish")
 
 #XY-wing: only works for cells with two candidates. Take "pivot" cell that sees cells 1 and 2. Cells 1 and 2 each contain two candidates, B and C, and A and C. They must have candidates in common with pivot (which has, say A, B). Then any cells that see with cells 1 and 2 cannot have C.
 #see: share row/col/box with a cell

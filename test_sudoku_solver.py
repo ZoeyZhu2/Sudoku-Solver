@@ -265,6 +265,21 @@ class TestStrategies(unittest.TestCase):
         self.assertEqual(steps[0][2], "swordfish")
         self.assertEqual(len(steps[0][3]), 18)  # 6 other rows x 3 columns
 
+    def test_jellyfish(self):
+        # 7 sits only in columns 1, 3, 5, 8 across rows 0, 2, 5, 7, so it leaves those columns elsewhere
+        candidates = all_cells_candidates({1, 2, 7})
+        for r in (0, 2, 5, 7):
+            for c in range(9):
+                if c not in (1, 3, 5, 8):
+                    candidates[(r, c)].discard(7)
+        steps = []
+        s.jellyfish(self.blank(), candidates, steps)
+        self.assertEqual(steps[0][2], "jellyfish")
+        self.assertEqual(len(steps[0][3]), 20)  # 5 other rows x 4 columns
+        for r in (1, 3, 4, 6, 8):
+            for c in (1, 3, 5, 8):
+                self.assertNotIn(7, candidates[(r, c)])
+
     def test_xy_wing(self):
         # pivot {1,2}, wings {1,3} (same row) and {2,3} (same column); 3 leaves the cell that sees both wings
         candidates = {
