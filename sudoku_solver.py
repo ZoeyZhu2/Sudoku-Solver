@@ -598,86 +598,42 @@ def box_line_reduction(board, candidates, steps):
                     candidates[(r, c)].discard(candidate)
     return board, candidates
 
-#X-wing: only two cells for a candidate in two diff rows/cols, and they appear in the same cols/rows, then the candidate can be eliminated from the rest of the cols outside the rows or rows outside of the cols
-def x_wing(board, candidates, steps):
-    #see if a candidate appears in (i1, j1), (i1, j2), (i2,j1), (i2,j2)
-    #then eliminate from rows i1, i2, and cols j1, j2
-    potential_total = {} #candidate -> cells
-    for row in range(9):
-        potential_row = {} #candidate -> cells
-        for col in range(9):
-            if (row, col) in candidates:
-                for candidate in candidates[(row,col)]:
-                    if candidate in potential_row:
-                        potential_row[candidate].append((row,col))
-                    else:
-                        potential_row[candidate] = [(row,col)]
-        twice = {candidate: cells for candidate, cells in potential_row.items() if len(cells) == 2}
-        for key in twice:
-            if key in potential_total:
-                potential_total[key].extend(twice[key])
-            else:
-                potential_total[key] = twice[key]
-    four_times = {candidate: cells for candidate, cells in potential_total.items() if len(cells) == 4}
-    for key in four_times:
-        cols = set(cell[1] for cell in four_times[key])
-        rows = set(cell[0] for cell in four_times[key])
-        if len(cols) == 2 and len(rows) == 2:  # exactly 2 rows and 2 cols = X-wing!
-            j_one, j_two = cols
-            i_one, i_two = rows
-            key_cells = [[i, j] for (i, j) in four_times[key]]
-            cells_to_check = (
-                [(row, col) for row in [i_one, i_two] for col in range(9)
-                    if col != j_one and col != j_two and (row, col) in candidates] +
-                [(row, col) for col in [j_one, j_two] for row in range(9)
-                    if row != i_one and row != i_two and (row, col) in candidates]
-            )
-            discarded = get_discards(candidates, cells_to_check, {key})
-            if discarded:
-                steps.append([key_cells, 0, "x-wing", discarded])
-            for (row, col) in cells_to_check:
-                candidates[(row, col)].discard(key)
+#Fish (X-wing = size 2, Swordfish = size 3): pick `size` rows where a candidate appears in only 2..size cells.
+#If those cells together cover exactly `size` columns, the candidate must land in those columns, so it can be
+#eliminated from those columns in every other row. The same logic works with rows and columns swapped.
+def fish(board, candidates, steps, size, name):
+    for value in range(1, 10):
+        for by_row in (True, False):
+            def cell_at(line, cross):
+                return (line, cross) if by_row else (cross, line)
+            #line -> list of cross positions where value is still a candidate
+            lines = {}
+            for line in range(9):
+                cross = [x for x in range(9)
+                    if cell_at(line, x) in candidates and value in candidates[cell_at(line, x)]]
+                if 2 <= len(cross) <= size:
+                    lines[line] = cross
+            for base in combinations(lines, size):
+                cover = set()
+                for line in base:
+                    cover.update(lines[line])
+                if len(cover) != size:
+                    continue
+                cells_to_check = [cell_at(line, x) for x in cover for line in range(9)
+                    if line not in base and cell_at(line, x) in candidates]
+                discarded = get_discards(candidates, cells_to_check, {value})
+                if discarded:
+                    key_cells = [list(cell_at(line, x)) for line in base for x in lines[line]]
+                    steps.append([key_cells, 0, name, discarded])
+                    for cell in cells_to_check:
+                        candidates[cell].discard(value)
     return board, candidates
 
-#Swordfish: only two cells for a candidate in 3 diff rows/cols, and they appear in the same 3 cols/rows, then the candidate can be eliminated from the rest of the cols outside of the rows or the rows outside of the cols
+def x_wing(board, candidates, steps):
+    return fish(board, candidates, steps, 2, "x-wing")
+
 def swordfish(board, candidates, steps):
-    #the same candidate needs to cover 3 rows and 3 columns
-    potential_total = {} #candidate -> cells
-    for row in range(9):
-        potential_row = {} #candidate -> cells
-        for col in range(9):
-            if (row, col) in candidates:
-                for candidate in candidates[(row,col)]:
-                    if candidate in potential_row:
-                        potential_row[candidate].append((row,col))
-                    else:
-                        potential_row[candidate] = [(row,col)]
-        maybe = {candidate: cells for candidate, cells in potential_row.items() if len(cells) >= 2 and len(cells) <= 3}
-        for key in maybe:
-            if key in potential_total:
-                potential_total[key].extend(maybe[key])
-            else:
-                potential_total[key] = maybe[key]
-    maybe_total = {candidate: cells for candidate, cells in potential_total.items() if len(cells) >= 6 and len(cells) <= 9}
-    for key in maybe_total:
-        rows = set(cell[0] for cell in maybe_total[key])
-        cols = set(cell[1] for cell in maybe_total[key])
-        if len(rows) == 3 and len(cols) == 3:
-            j_one, j_two, j_three = cols
-            i_one, i_two, i_three = rows
-            key_cells = [[i, j] for (i, j) in maybe_total[key]]
-            cells_to_check = (
-                [(row, col) for row in [i_one, i_two, i_three] for col in range(9)
-                    if col not in {j_one, j_two, j_three} and (row, col) in candidates] +
-                [(row, col) for col in [j_one, j_two, j_three] for row in range(9)
-                    if row not in {i_one, i_two, i_three} and (row, col) in candidates]
-            )
-            discarded = get_discards(candidates, cells_to_check, {key})
-            if discarded:
-                steps.append([key_cells, 0, "swordfish", discarded])
-            for (row, col) in cells_to_check:
-                candidates[(row, col)].discard(key)
-    return board, candidates
+    return fish(board, candidates, steps, 3, "swordfish")
 
 #XY-wing: only works for cells with two candidates. Take "pivot" cell that sees cells 1 and 2. Cells 1 and 2 each contain two candidates, B and C, and A and C. They must have candidates in common with pivot (which has, say A, B). Then any cells that see with cells 1 and 2 cannot have C.
 #see: share row/col/box with a cell
